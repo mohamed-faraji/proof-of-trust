@@ -1,0 +1,7 @@
+devices,device,profile,zone,session,warmup,session_id,first,final,t_first_ms,t_final_ms,reason
+2,DEVICE-TEMP-001-ED-2319-0,temperature_sensor,SLT1,0,0,SESSION-E2859DE1,GRANTED_PENDING_PROOF,REVOKED,307.2,354.5,"ror: code = Unavailable desc = connection error: desc = \""transport: Error while"
+2,DEVICE-CAM-001-ED-2319-1,ip_camera,SLT2,0,0,SESSION-B0C0E955,GRANTED_PENDING_PROOF,REVOKED,187.5,259.5,"rror: code = Unavailable desc = connection error: desc = \""transport: Error whil"
+2,DEVICE-TEMP-001-ED-2319-0,temperature_sensor,SLT1,1,0,SESSION-435975D4,GRANTED_PENDING_PROOF,REVOKED,93.3,144.7,"ror: code = Unavailable desc = connection error: desc = \""transport: Error while"
+2,DEVICE-CAM-001-ED-2319-1,ip_camera,SLT2,1,0,SESSION-5FA55235,GRANTED_PENDING_PROOF,REVOKED,93.0,151.2,"rror: code = Unavailable desc = connection error: desc = \""transport: Error whil"
+2,DEVICE-TEMP-001-ED-2319-0,temperature_sensor,SLT1,2,0,SESSION-49F28643,GRANTED_PENDING_PROOF,REVOKED,117.6,161.3,"ror: code = Unavailable desc = connection error: desc = \""transport: Error while"
+2,DEVICE-CAM-001-ED-2319-1,ip_camera,SLT2,2,0,SESSION-8C2EFAF4,GRANTED_PENDING_PROOF,REVOKED,105.9,178.7,"code response 500, device DEVICE-CAM-001-ED-2319-1 non enrôlé"" | address:""peer0."

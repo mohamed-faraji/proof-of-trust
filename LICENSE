@@ -1,0 +1,26 @@
+PoT Academic Research Licence
+Copyright (c) 2026 Mohamed Faraji, Meryeme Ayache and Hanan El Bakkali. All rights reserved.
+
+1. Grant. Permission is granted, free of charge, to any person or institution to use, copy, modify
+   and run this software and its documentation ("the Software") for non-commercial research,
+   teaching, peer review and the reproduction of published results.
+
+2. Conditions.
+   (a) Redistributions of the Software, modified or not, must keep this licence and the copyright
+       notice, and must be distributed under the same terms.
+   (b) Publications or reports that use the Software or results obtained with it must cite the
+       associated paper and the archived release.
+
+3. Commercial use. Any commercial use is excluded from this licence. Commercial use includes, among
+   other things, incorporating the Software or a substantial part of it in a product or service
+   that is sold, licensed or provided for a fee, and using it to provide paid services. Commercial
+   use requires a separate written agreement with the copyright holders
+   (contact: mohamed_faraji4@um5.ac.ma).
+
+4. Third-party components. Files under gateway/vendor/ are third-party modules distributed under
+   their own licences, which are included with them and take precedence for those files.
+
+5. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
+   AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

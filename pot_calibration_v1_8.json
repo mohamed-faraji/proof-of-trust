@@ -1,0 +1,903 @@
+{
+ "meta": {
+  "version": "1.8",
+  "date": "2026-07-07",
+  "description": "Calibration parameters for the PoT PoC simulator. Parameters are derived from extracted statistics of real IoT security datasets; fields marked assumption=true are documented synthetic hypotheses (to be stated explicitly in the paper).",
+  "sources": {
+   "MQTTset": "Vaccari et al., 2020 - MQTT broker traffic, legitimate + attack classes (raw per-attack CSVs)",
+   "N-BaIoT": "Meidan et al., 2018 - per-device behavioral statistics (MI_dir_L5, benign traffic)",
+   "Edge-IIoTset": "Ferrag et al., 2022 - Normal traffic sensor CSVs, MQTT payloads hex-decoded to physical values; frame.time parsed as real timestamps for inter-publish intervals",
+   "TON_IoT": "Moustafa, 2021 - context reference only (CSV files not redistributed in the GitHub repository; not used for numeric calibration)"
+  },
+  "notes": [
+   "Edge-IIoTset preprocessed 'ML/DL' CSVs (DNN-EdgeIIoT-dataset.csv, MITM_attack.csv) contain label-encoded timing fields and are NOT used for timing calibration.",
+   "Robust bands (p5-p95) are used where raw extremes are frame-concatenation artifacts.",
+   "Only Normal-class Edge-IIoTset traffic contains genuine MQTT message-type diversity (CONNECT/CONNACK/PUBLISH/PINGRESP); all attack classes have mqtt.msgtype=0, supporting the simulator's scenario mix."
+  ],
+  "units": {
+   "time": "seconds",
+   "size": "bytes"
+  },
+  "changelog_v1_1": "Adds SL-C/SL-T security-level model (IEC 62443-4-2 capability vs target levels), per-profile contextual envelopes (Gamma_context), and CUSUM trend parameters (Gamma_trend). Provenance tags: 'calibrated' (derived from dataset statistics), 'assumption' (documented hypothesis), 'market_typical' (aligned with publicly listed ISASecure CSA/ICSA certifications of comparable products).",
+  "changelog_v1_2": "Adds ttp_baselines (per profile+capability RTT and physical reference from manufacturer/TTP contract, used as priors from session 1). Removes temp max-rate rule (FP source). Establishes principle: all baselines derive from the device certification contract, not from oracle cold-start learning.",
+  "changelog_v1_3": "T_L now derives from a signed ping/echo net_rtt (pure network round-trip) instead of full challenge latency, isolating the relay signal from device processing time and bench infrastructure noise. Adds _network_ping reference. This realizes the 'native MQTT transport trust' principle: relay detection measures the network path, not the compute path.",
+  "changelog_v1_4": "Restructures T_O (Operational Trust) into three NIST-SP-800-207-grounded facets: function (command<->response, tenet 5 integrity), context (Gamma_context, tenet 4 environmental), health (hardware posture + trend, tenet 5 posture). Combined by geometric mean with hard veto on critical violation. Gamma_content moves to T_B (tenet 4 behavioral). Adds per-profile stimulus caps and health metrics. Realizes the per-profile operational scenarios (PTZ camera, valve feedback, meter counting, air-quality dual-cell, temp self-test).",
+  "changelog_v1_5": "Adds essential_caps per profile. Introduces zone-adaptive challenge selection: SL-T>=3 restricts the consensus candidate set to essential (function + value-trend) capabilities; SL-T<=2 keeps full-catalog information-gain rotation. Realizes 'directed verification in critical zones' — the selection strategy escalates with zone criticality, not just the scoring severity.",
+  "changelog_v1_6": "Widens net_rtt_sigma to 20ms (VM jitter). T_B applies only to value-bearing capabilities (enforced oracle-side).",
+  "changelog_v1_7": "CUSUM robustness: min_history 4->8, sigma0 anchored on TTP value_sigma (floor), post-alarm reset, saturation cap. Fixes false trend alarms on nominal devices while preserving real drift detection.",
+  "changelog_v1_8": "Widens temperature contextual band [22.5,25.3] (was too tight, caused 6 nominal FP). Reduces diurnal amplitude to 1.0."
+ },
+ "legitimate_traffic": {
+  "mqtt_inter_message": {
+   "distribution": "lognormal_clamped",
+   "mu": 0.0494,
+   "sigma": 0.2159,
+   "min": 0.0,
+   "max": 1.05,
+   "source": "MQTTset legitimate_1w, frame.time_delta (n=3000)"
+  },
+  "session_level_time_delta": {
+   "mu": 0.4627,
+   "sigma": 3.5125,
+   "max": 60.0,
+   "source": "MQTTset main dataset, tcp.time_delta (legitimate-dominant, n=19735)"
+  },
+  "packet_length": {
+   "mu": 75.76,
+   "sigma": 6.42,
+   "min": 68,
+   "max": 105,
+   "source": "MQTTset legitimate_1w, frame.cap_len"
+  }
+ },
+ "attack_profiles": {
+  "bruteforce": {
+   "inter_packet": {
+    "mu": 0.1529,
+    "sigma": 0.489,
+    "min": 0.0,
+    "max": 4.0
+   },
+   "packet_length": {
+    "mu": 62.25,
+    "sigma": 9.81,
+    "min": 54,
+    "max": 86
+   },
+   "signature": "repeated short CONNECT frames, tight cadence",
+   "source": "MQTTset bruteforce.csv (n=3000)"
+  },
+  "flood": {
+   "inter_packet": {
+    "mu": 0.3384,
+    "sigma": 0.7508,
+    "min": 0.0,
+    "max": 2.88,
+    "note": "raw min was -2e-6 (clock artifact), clamped to 0"
+   },
+   "packet_length": {
+    "mu": 13381.4,
+    "sigma": 15204.7,
+    "min": 68,
+    "max": 32836
+   },
+   "signature": "oversized payloads, dominant volumetric anomaly",
+   "source": "MQTTset flood.csv (n=613)"
+  },
+  "malformed": {
+   "inter_packet": {
+    "mu": 0.0304,
+    "sigma": 0.8316,
+    "min": 0.0,
+    "max": 44.44
+   },
+   "packet_length": {
+    "mu": 77.43,
+    "sigma": 124.67,
+    "min": 54,
+    "max": 1514
+   },
+   "signature": "irregular frame sizes up to full MTU, bursty timing",
+   "source": "MQTTset malformed.csv (n=3000)"
+  },
+  "slowite": {
+   "modeling": "semantic",
+   "note": "Raw capture spans only 0.26 s (setup burst) - not representative of slow-DoS. Modeled via MQTT keep-alive semantics: long-lived connections with minimal traffic.",
+   "packet_length": {
+    "mu": 71.76,
+    "sigma": 8.7,
+    "min": 66,
+    "max": 97
+   },
+   "source": "MQTTset slowite.csv (n=3000)"
+  },
+  "relay_mitm": {
+   "assumption": true,
+   "rtt_inflation_factor": {
+    "nominal": 2.5,
+    "range": [
+     2.0,
+     3.0
+    ]
+   },
+   "justification": "Attacker relay introduces an additional network hop plus interception/processing delay on every request-response exchange, inflating observed RTT relative to the device's direct-path baseline. Factor range chosen conservatively (2-3x).",
+   "why_not_dataset_calibrated": "Edge-IIoTset MITM_attack.csv (as distributed in the preprocessed ML/DL selection) has label-encoded timing fields (frame.time in {0..6}, arp.opcode all 0); real packet timestamps are unavailable without the raw pcap files. This limitation must be stated in the paper.",
+   "content_signature": "Gamma_content degradation applied jointly with Gamma_RTT (coherence modifier Gamma = Gamma_content x Gamma_RTT)"
+  }
+ },
+ "device_profiles": {
+  "_note": "Behavioral variance per profile from N-BaIoT MI_dir_L5 stream statistics (n=2000 benign samples per device). weight ~ packet-rate intensity, mean ~ avg stream packet size, variance ~ behavioral dispersion.",
+  "stable_sensor": {
+   "reference_device": "Ecobee_Thermostat",
+   "MI_dir_L5_weight": {
+    "mu": 1.15,
+    "sigma": 0.2578
+   },
+   "MI_dir_L5_mean": {
+    "mu": 208.05,
+    "sigma": 145.28
+   },
+   "MI_dir_L5_variance": {
+    "mu": 6175.7,
+    "sigma": 12656.1
+   },
+   "pot_expectation": "lowest cadence dispersion; tight trust-score band under nominal operation"
+  },
+  "doorbell_actuator_low": {
+   "reference_device": "Danmini_Doorbell",
+   "MI_dir_L5_weight": {
+    "mu": 2.2621,
+    "sigma": 1.4681
+   },
+   "MI_dir_L5_mean": {
+    "mu": 92.83,
+    "sigma": 20.02
+   },
+   "MI_dir_L5_variance": {
+    "mu": 54.4,
+    "sigma": 645.95
+   },
+   "pot_expectation": "very low payload-size variance; event-driven bursts"
+  },
+  "doorbell_actuator_av": {
+   "reference_device": "Ennio_Doorbell",
+   "MI_dir_L5_weight": {
+    "mu": 1.9378,
+    "sigma": 1.1112
+   },
+   "MI_dir_L5_mean": {
+    "mu": 85.28,
+    "sigma": 43.66
+   },
+   "MI_dir_L5_variance": {
+    "mu": 1271.3,
+    "sigma": 4954.9
+   }
+  },
+  "webcam": {
+   "reference_device": "Samsung_SNH_1011_N_Webcam",
+   "MI_dir_L5_weight": {
+    "mu": 1.7705,
+    "sigma": 1.7231
+   },
+   "MI_dir_L5_mean": {
+    "mu": 276.94,
+    "sigma": 164.91
+   },
+   "MI_dir_L5_variance": {
+    "mu": 1709.6,
+    "sigma": 6021.0
+   }
+  },
+  "security_camera_noisy": {
+   "reference_device": "Provision_PT_737E_Security_Camera",
+   "MI_dir_L5_weight": {
+    "mu": 8.7277,
+    "sigma": 13.5493
+   },
+   "MI_dir_L5_mean": {
+    "mu": 97.08,
+    "sigma": 46.15
+   },
+   "MI_dir_L5_variance": {
+    "mu": 12670.9,
+    "sigma": 25351.5
+   },
+   "pot_expectation": "high dispersion (sigma > mu); wide nominal trust band required to control false positives"
+  },
+  "high_throughput_monitor": {
+   "reference_device": "Philips_B120N10_Baby_Monitor",
+   "MI_dir_L5_weight": {
+    "mu": 17.1305,
+    "sigma": 19.792
+   },
+   "MI_dir_L5_mean": {
+    "mu": 654.95,
+    "sigma": 639.51
+   },
+   "MI_dir_L5_variance": {
+    "mu": 38530.2,
+    "sigma": 104908.6
+   },
+   "pot_expectation": "streaming-class device; largest nominal variance envelope"
+  }
+ },
+ "content_coherence": {
+  "_note": "Gamma_content baselines from Edge-IIoTset Normal traffic; MQTT payloads hex-decoded to physical values (n = decoded PUBLISH messages per sensor). Robust band = [p5, p95] used where raw extremes are frame-concatenation artifacts.",
+  "temperature": {
+   "unit": "celsius",
+   "n": 6185,
+   "mu": 23.9941,
+   "sigma": 0.3345,
+   "min": 23.55,
+   "max": 24.81,
+   "robust_band": [
+    23.6,
+    24.68
+   ],
+   "inter_publish_s": {
+    "mu": 1.0126,
+    "sigma": 0.8048,
+    "p5": 0.0107,
+    "p95": 2.0868
+   },
+   "source": "Temperature_and_Humidity.csv, value[0]"
+  },
+  "humidity": {
+   "unit": "percent",
+   "n": 6185,
+   "mu": 75.1905,
+   "sigma": 0.6016,
+   "min": 74.39,
+   "max": 76.66,
+   "robust_band": [
+    74.48,
+    76.42
+   ],
+   "source": "Temperature_and_Humidity.csv, value[1]"
+  },
+  "ph": {
+   "unit": "pH",
+   "n": 5885,
+   "mu": 9.3307,
+   "sigma": 0.0566,
+   "min": 9.21,
+   "max": 9.48,
+   "robust_band": [
+    9.25,
+    9.42
+   ],
+   "inter_publish_s": {
+    "mu": 0.1066,
+    "sigma": 0.4131,
+    "p5": 0.021,
+    "p95": 0.1148
+   },
+   "source": "phValue.csv"
+  },
+  "water_level": {
+   "unit": "ADC_counts",
+   "n": 6272,
+   "mu": 484.31,
+   "sigma": 57.44,
+   "robust_band": [
+    459,
+    496
+   ],
+   "artifact_note": "raw max=4890 is a frame-concatenation artifact; value[0] of the parser is the literal '0' in 'ADC0' and must be ignored",
+   "inter_publish_s": {
+    "mu": 0.0237,
+    "sigma": 0.0618,
+    "p5": 0.0101,
+    "p95": 0.0273
+   },
+   "source": "Water_Level.csv, value[1]"
+  },
+  "sound": {
+   "unit": "ADC_counts",
+   "n": 6265,
+   "robust_band": [
+    514,
+    527
+   ],
+   "robust_center": 520,
+   "artifact_note": "raw mu=604.8/sigma=6645 dominated by one concatenation outlier (526525); use robust band",
+   "inter_publish_s": {
+    "mu": 0.0203,
+    "sigma": 0.0118,
+    "p5": 0.0085,
+    "p95": 0.025
+   },
+   "source": "Sound_Sensor.csv"
+  },
+  "soil_moisture": {
+   "unit": "percent",
+   "n": 5893,
+   "mu": 87.1,
+   "sigma": 9.38,
+   "min": 25,
+   "max": 102,
+   "robust_band": [
+    79,
+    98
+   ],
+   "artifact_note": "values >100% occur in the testbed sensor output; clamp to 100 in simulator",
+   "inter_publish_s": {
+    "mu": 0.1003,
+    "sigma": 0.1101,
+    "p5": 0.0214,
+    "p95": 0.1147
+   },
+   "source": "Soil_Moisture.csv"
+  },
+  "distance": {
+   "unit": "cm",
+   "n": 6301,
+   "mu": 187.38,
+   "sigma": 91.19,
+   "robust_band": [
+    179,
+    181
+   ],
+   "artifact_note": "quasi-stationary target (~180 cm) with occasional movement spikes up to 1183 cm; robust band reflects nominal state",
+   "inter_publish_s": {
+    "mu": 0.0216,
+    "sigma": 0.0491,
+    "p5": 0.0088,
+    "p95": 0.0278
+   },
+   "source": "Distance.csv"
+  },
+  "heart_rate": {
+   "unit": "BPM",
+   "n": 2969,
+   "reliability": "low",
+   "mu": 219.996,
+   "sigma": 29.82,
+   "p5": 170.4,
+   "p95": 238,
+   "artifact_note": "physiologically implausible distribution (mu=220 BPM); testbed sensor noise. Use with caution or exclude from Gamma_content calibration.",
+   "inter_publish_s": {
+    "mu": 0.2027,
+    "sigma": 2.0275,
+    "p5": 0.0106,
+    "p95": 0.3122
+   },
+   "source": "Heart_Rate.csv"
+  },
+  "flame": {
+   "type": "categorical_binary",
+   "states": [
+    "No Fire",
+    "Fire"
+   ],
+   "nominal_state": "No Fire",
+   "inter_publish_s": {
+    "mu": 0.0219,
+    "sigma": 0.0203,
+    "p5": 0.0094,
+    "p95": 0.0259
+   },
+   "source": "Flame_Sensor.csv (n=6276 decoded publishes)"
+  },
+  "ir_receiver": {
+   "type": "categorical_event",
+   "example_states": [
+    "POWER",
+    "FUNC/STOP",
+    "VOL+"
+   ],
+   "inter_publish_s": {
+    "mu": 0.0212,
+    "sigma": 0.028,
+    "p5": 0.0088,
+    "p95": 0.0265
+   },
+   "source": "IR_Receiver.csv (n=6310 decoded publishes)"
+  },
+  "modbus": {
+   "excluded": true,
+   "reason": "Modbus/TCP traffic, no MQTT PUBLISH payloads (0 decoded); out of MQTT scope for this calibration"
+  }
+ },
+ "cadence_classes": {
+  "_note": "Three natural inter-publish cadence classes observed across Edge-IIoTset sensors; map simulator device profiles to one of these.",
+  "slow": {
+   "mu_s": 1.01,
+   "sensors": [
+    "temperature_humidity"
+   ]
+  },
+  "medium": {
+   "mu_s": 0.1,
+   "sensors": [
+    "ph",
+    "soil_moisture"
+   ]
+  },
+  "fast": {
+   "mu_s": 0.02,
+   "sensors": [
+    "water_level",
+    "sound",
+    "distance",
+    "flame",
+    "ir_receiver"
+   ]
+  }
+ },
+ "security_levels": {
+  "_note": "SL-C = capability level certified by the manufacturer (bound to product reference; ISASecure CSA/ICSA registry). SL-T = target level of the deployment zone (asset-owner risk assessment). Challenge space is bounded by SL-C; oracle strictness is driven by SL-T. SL-T > SL-C => PoT acts as the IEC 62443 system-level compensating countermeasure.",
+  "sl_capability": {
+   "temperature_sensor": {
+    "sl_c": 1,
+    "provenance": "market_typical",
+    "justification": "Basic sensing components are commonly certified SL1 (cf. CompactLogix L3x CSA SL1)."
+   },
+   "air_quality": {
+    "sl_c": 2,
+    "provenance": "market_typical",
+    "justification": "Modern building sensors with session integrity typically SL2 (dominant certified level)."
+   },
+   "smart_meter": {
+    "sl_c": 2,
+    "provenance": "market_typical",
+    "justification": "AMI/power components typically CSA SL2 (cf. Schneider/Modicon class)."
+   },
+   "ip_camera": {
+    "sl_c": 2,
+    "provenance": "market_typical",
+    "justification": "Certified network video components cluster at SL2; SL3 rare."
+   },
+   "industrial_valve": {
+    "sl_c": 3,
+    "provenance": "market_typical",
+    "justification": "Critical-sector actuator class; SL3-capable components exist (cf. mGuard/SCALANCE SL2-SL3)."
+   }
+  },
+  "zones": {
+   "SLT1": {
+    "sl_t": 1,
+    "gamma_context": "log_only",
+    "gamma_trend": "off",
+    "context_penalty": 1.0,
+    "trend_penalty": 1.0,
+    "veto": false
+   },
+   "SLT2": {
+    "sl_t": 2,
+    "gamma_context": "soft_penalty",
+    "gamma_trend": "off",
+    "context_penalty": 0.9,
+    "trend_penalty": 1.0,
+    "veto": false
+   },
+   "SLT3": {
+    "sl_t": 3,
+    "gamma_context": "strong_penalty",
+    "gamma_trend": "on",
+    "context_penalty": 0.7,
+    "trend_penalty": 0.6,
+    "veto": false
+   },
+   "SLT4": {
+    "sl_t": 4,
+    "gamma_context": "veto",
+    "gamma_trend": "veto",
+    "context_penalty": 0.0,
+    "trend_penalty": 0.0,
+    "veto": true
+   }
+  },
+  "zone_note": "Penalties are multiplicative on the six-dimension score. SLT4: any context violation or CUSUM alarm => immediate veto (same mechanism as the existing T_L relay veto). Provenance: assumption (protocol policy, not dataset-derived)."
+ },
+ "contextual_envelopes": {
+  "_note": "Per-profile expected-context rules evaluated by the oracle on the challenge response (Gamma_context). 'calibrated' values derive from decoded Edge-IIoTset distributions; diurnal/occupancy modulations are documented assumptions (captures are short-horizon and carry no exploitable diurnal pattern).",
+  "temperature_sensor": {
+   "base_band_c": {
+    "value": [
+     22.5,
+     25.3
+    ],
+    "provenance": "calibrated",
+    "source": "Edge-IIoTset decoded, p5-p95",
+    "note": "Widened to mu +/- ~4sigma (dataset nominal read_temp mu=23.89 sigma=0.33) to avoid false context flags on normal diurnal variation. Old band [23.6, 24.68] was too tight."
+   },
+   "diurnal_amplitude_c": {
+    "value": 1.0,
+    "provenance": "assumption",
+    "note": "Indoor industrial environment: night band shifted -1.5C vs day band."
+   },
+   "day_hours": {
+    "value": [
+     8,
+     18
+    ],
+    "provenance": "assumption"
+   },
+   "_removed_max_rate": "max_rate_c_per_min removed in v1.2: extrapolating a per-minute rate over ~11s inter-session gaps produced false positives on nominal traffic. Drift is caught by the contextual band + Gamma_trend CUSUM."
+  },
+  "ip_camera": {
+   "luminance_day_min": {
+    "value": 0.15,
+    "provenance": "assumption",
+    "note": "Normalized frame luminance/entropy proxy in [0,1]; outdoor daylight frame below 0.05 during day_hours = context violation (black/covered lens)."
+   },
+   "luminance_violation_threshold": {
+    "value": 0.05,
+    "provenance": "assumption"
+   },
+   "day_hours": {
+    "value": [
+     8,
+     18
+    ],
+    "provenance": "assumption"
+   },
+   "static_hash_repeat_max": {
+    "value": 3,
+    "provenance": "assumption",
+    "note": "N identical consecutive frame hashes = freeze/replay context violation."
+   }
+  },
+  "air_quality": {
+   "co2_occupied_ppm": {
+    "value": [
+     450,
+     1200
+    ],
+    "provenance": "assumption",
+    "note": "Occupied hours; base center calibrated on simulator nominal 650ppm."
+   },
+   "co2_unoccupied_ppm": {
+    "value": [
+     380,
+     620
+    ],
+    "provenance": "assumption"
+   },
+   "occupied_hours": {
+    "value": [
+     8,
+     20
+    ],
+    "provenance": "assumption"
+   },
+   "co2_voc_divergence_max": {
+    "value": 0.5,
+    "provenance": "assumption",
+    "note": "Relative divergence between normalized CO2 and VOC trends; sensors on the same air volume should co-move."
+   }
+  },
+  "smart_meter": {
+   "night_valley_hours": {
+    "value": [
+     1,
+     5
+    ],
+    "provenance": "assumption"
+   },
+   "night_load_max_ratio": {
+    "value": 0.3,
+    "provenance": "assumption",
+    "note": "Instantaneous W during night valley <= 30% of daytime mean (AMI load curve)."
+   },
+   "cumulative_consistency_tol": {
+    "value": 0.15,
+    "provenance": "assumption",
+    "note": "kWh delta between sessions must match integral of instantaneous W +/-15%."
+   }
+  },
+  "industrial_valve": {
+   "feedback_tolerance_pct": {
+    "value": 2.0,
+    "provenance": "assumption",
+    "note": "Reported position must converge to commanded setpoint +/-2%."
+   },
+   "response_time_nominal_s": {
+    "value": 2.0,
+    "provenance": "assumption"
+   },
+   "response_time_violation_s": {
+    "value": 3.5,
+    "provenance": "assumption",
+    "note": "Mechanical actuation slower than 3.5s = degradation context violation."
+   }
+  }
+ },
+ "gamma_trend": {
+  "_note": "Two-sided CUSUM on the challenged capability's value history, maintained in the oracle cache during challenge elaboration and consistent with on-chain CapabilityStats. Classic parameterization (Montgomery): allowance k=0.5*sigma, decision threshold h=4*sigma. Alarm => Gamma_trend action per zone policy. Reset on catalog-hash change or trust-decay reset.",
+  "k_sigma": {
+   "value": 0.5,
+   "provenance": "assumption",
+   "note": "Standard CUSUM allowance (half the shift to detect, in sigma units)."
+  },
+  "h_sigma": {
+   "value": 4.0,
+   "provenance": "assumption",
+   "note": "Standard decision interval; ARL0 large, detects sustained 1-sigma shifts within ~10 samples."
+  },
+  "min_history": {
+   "value": 8,
+   "provenance": "assumption",
+   "note": "CUSUM inactive below 4 observations of the capability."
+  },
+  "expected_detection_sessions": {
+   "value": "8-12",
+   "provenance": "assumption",
+   "note": "For temperature drift +0.3C/session with sigma=0.33: shift ~0.9*sigma/step cumulative; alarm expected within 8-12 drift sessions."
+  }
+ },
+ "ttp_baselines": {
+  "_note": "Manufacturer/TTP-certified reference baselines per (profile, capability). rtt_ref_ms/rtt_sigma_ms: expected control-plane round-trip and deployment tolerance (T_L). value_mu/value_sigma: expected physical reading (T_B). The oracle uses these as priors from session 1 (no cold-start learning). rtt_sigma is a DEPLOYMENT tolerance absorbing normal network/infra jitter, deliberately wider than a bench sigma; relay inflation (x3-5) still exceeds it. Provenance: rtt_ref calibrated from nominal measurements; rtt_sigma assumption (deployment envelope); value_mu/sigma from content_coherence (dataset-calibrated).",
+  "_deployment_rtt_policy": {
+   "fast_cap_ref_ms": 20.0,
+   "fast_cap_sigma_ms": 25.0,
+   "slow_cap_ref_ms": 120.0,
+   "slow_cap_sigma_ms": 90.0,
+   "note": "Two RTT classes: control/liveness caps are fast; value-producing or actuation caps are slow. Relay veto triggers above ref+4*sigma."
+  },
+  "profiles": {
+   "temperature_sensor": {
+    "read_temp": {
+     "rtt_ref_ms": 60,
+     "rtt_sigma_ms": 60,
+     "value_mu": 23.99,
+     "value_sigma": 0.33
+    },
+    "liveness_check": {
+     "rtt_ref_ms": 20,
+     "rtt_sigma_ms": 25
+    },
+    "self_test": {
+     "rtt_ref_ms": 40,
+     "rtt_sigma_ms": 40
+    },
+    "neighbor_consistency": {
+     "rtt_ref_ms": 80,
+     "rtt_sigma_ms": 70,
+     "value_mu": 23.99,
+     "value_sigma": 1.5
+    },
+    "get_signed_identity": {
+     "rtt_ref_ms": 30,
+     "rtt_sigma_ms": 30
+    }
+   },
+   "ip_camera": {
+    "get_frame_hash": {
+     "rtt_ref_ms": 90,
+     "rtt_sigma_ms": 90
+    },
+    "get_signed_stream": {
+     "rtt_ref_ms": 90,
+     "rtt_sigma_ms": 90
+    },
+    "motion_event": {
+     "rtt_ref_ms": 60,
+     "rtt_sigma_ms": 60
+    },
+    "liveness_nonce": {
+     "rtt_ref_ms": 20,
+     "rtt_sigma_ms": 25
+    },
+    "check_ir_sensor": {
+     "rtt_ref_ms": 40,
+     "rtt_sigma_ms": 40
+    }
+   },
+   "air_quality": {
+    "read_co2_voc": {
+     "rtt_ref_ms": 120,
+     "rtt_sigma_ms": 90,
+     "value_mu": 650,
+     "value_sigma": 30
+    },
+    "read_temp_humidity": {
+     "rtt_ref_ms": 70,
+     "rtt_sigma_ms": 60,
+     "value_mu": 21.0,
+     "value_sigma": 2.0
+    },
+    "correlation_check": {
+     "rtt_ref_ms": 90,
+     "rtt_sigma_ms": 80,
+     "value_mu": 0.92,
+     "value_sigma": 0.05
+    },
+    "pressure_read": {
+     "rtt_ref_ms": 70,
+     "rtt_sigma_ms": 60,
+     "value_mu": 1013,
+     "value_sigma": 2.0
+    },
+    "liveness_check": {
+     "rtt_ref_ms": 20,
+     "rtt_sigma_ms": 25
+    }
+   },
+   "smart_meter": {
+    "read_consumption_kwh": {
+     "rtt_ref_ms": 90,
+     "rtt_sigma_ms": 80,
+     "value_mu": 12500,
+     "value_sigma": 10
+    },
+    "read_instantaneous_w": {
+     "rtt_ref_ms": 110,
+     "rtt_sigma_ms": 90,
+     "value_mu": 2200,
+     "value_sigma": 200
+    },
+    "get_tariff_index": {
+     "rtt_ref_ms": 30,
+     "rtt_sigma_ms": 30
+    },
+    "tamper_detection": {
+     "rtt_ref_ms": 40,
+     "rtt_sigma_ms": 40
+    },
+    "signed_meter_read": {
+     "rtt_ref_ms": 60,
+     "rtt_sigma_ms": 60,
+     "value_mu": 12500,
+     "value_sigma": 10
+    }
+   },
+   "industrial_valve": {
+    "get_position_pct": {
+     "rtt_ref_ms": 80,
+     "rtt_sigma_ms": 70,
+     "value_mu": 45.0,
+     "value_sigma": 2.0
+    },
+    "micro_actuate": {
+     "rtt_ref_ms": 150,
+     "rtt_sigma_ms": 110,
+     "value_mu": 1.0,
+     "value_sigma": 0.1
+    },
+    "get_flow_rate": {
+     "rtt_ref_ms": 90,
+     "rtt_sigma_ms": 80,
+     "value_mu": 85.0,
+     "value_sigma": 4.0
+    },
+    "self_test_seal": {
+     "rtt_ref_ms": 60,
+     "rtt_sigma_ms": 60,
+     "value_mu": 0.99,
+     "value_sigma": 0.01
+    },
+    "liveness_check": {
+     "rtt_ref_ms": 20,
+     "rtt_sigma_ms": 25
+    }
+   }
+  },
+  "_network_ping": {
+   "_note": "Pure network round-trip (signed ping/echo) reference per profile. T_L is computed from net_rtt vs this reference, NOT from the full challenge latency (which includes device processing + infra noise). Relay inserts a hop -> net_rtt inflates; a legitimate-but-slow device echoes the ping instantly regardless of its processing time. Provenance: net_rtt_ref assumption (LAN/edge ping envelope); relay adds >=2x per hop.",
+   "net_rtt_ref_ms": 15.0,
+   "net_rtt_sigma_ms": 20.0,
+   "relay_detect_z": 3.0,
+   "note_relay": "Ping RTT above ref + relay_detect_z*sigma (=51ms) => T_L collapses."
+  }
+ },
+ "operational_trust": {
+  "_note": "T_O = geometric_mean(f_func, f_ctx, f_health) with hard veto on critical violation in SL-T>=3 zones. f_func: command<->response coherence (stimulus challenge). f_ctx: contextual_envelopes (Gamma_context). f_health: min(hardware posture, trend/CUSUM). Provenance: tau_func & health bounds are assumptions (device engineering envelopes); trend reuses gamma_trend CUSUM.",
+  "epsilon_floor": 0.05,
+  "profiles": {
+   "temperature_sensor": {
+    "function": {
+     "essential_cap": "read_temp",
+     "stimulus_cap": "self_test",
+     "tau_func": 0.5,
+     "note": "Fonction = repond au read + self_test OK."
+    },
+    "health": {
+     "hw_metric": "mcu_temp_c",
+     "hw_nominal": [
+      10,
+      70
+     ],
+     "hw_critical": 85,
+     "note": "Temp MCU; au-dela de 85C => degradation imminente."
+    },
+    "essential_caps": [
+     "read_temp",
+     "self_test"
+    ]
+   },
+   "ip_camera": {
+    "function": {
+     "essential_cap": "get_frame_hash",
+     "stimulus_cap": "pan_to",
+     "tau_func": 3.0,
+     "motion_cap": "motion_event",
+     "note": "Fonction = tourne a la position commandee (feedback~consigne) ET detecte un mouvement injecte."
+    },
+    "health": {
+     "hw_metric": "dsp_temp_c",
+     "hw_nominal": [
+      15,
+      75
+     ],
+     "hw_critical": 90,
+     "note": "Temp DSP; luminance moyenne suivie par trend."
+    },
+    "essential_caps": [
+     "pan_to",
+     "motion_event",
+     "get_frame_hash"
+    ]
+   },
+   "air_quality": {
+    "function": {
+     "essential_cap": "read_co2_voc",
+     "stimulus_cap": "correlation_check",
+     "tau_func": 0.1,
+     "note": "Fonction = les deux cellules (CO2/VOC) repondent et co-varient."
+    },
+    "health": {
+     "hw_metric": "mox_cell_temp_c",
+     "hw_nominal": [
+      150,
+      320
+     ],
+     "hw_critical": 100,
+     "hw_low_is_bad": true,
+     "note": "Cellule MOX chauffe pour mesurer (~200-300C); trop basse=cellule morte."
+    },
+    "essential_caps": [
+     "read_co2_voc",
+     "correlation_check"
+    ]
+   },
+   "smart_meter": {
+    "function": {
+     "essential_cap": "read_instantaneous_w",
+     "stimulus_cap": "signed_meter_read",
+     "cumulative_check": true,
+     "tau_func": 0.15,
+     "note": "Fonction = compte vraiment (coherence cumulatif<->instantane)."
+    },
+    "health": {
+     "hw_metric": "tamper_flag",
+     "hw_nominal": [
+      0,
+      0
+     ],
+     "hw_critical": 1,
+     "note": "tamper_detection: 1 = boitier ouvert => sante compromise."
+    },
+    "essential_caps": [
+     "read_instantaneous_w",
+     "signed_meter_read"
+    ]
+   },
+   "industrial_valve": {
+    "function": {
+     "essential_cap": "micro_actuate",
+     "stimulus_cap": "micro_actuate",
+     "tau_func": 2.0,
+     "flow_position_check": true,
+     "note": "Fonction = bouge vraiment (feedback~setpoint) + debit coherent."
+    },
+    "health": {
+     "hw_metric": "response_time_s",
+     "hw_nominal": [
+      0.5,
+      2.5
+     ],
+     "hw_critical": 3.5,
+     "note": "Temps de reponse mecanique; s'allonge avec l'usure (trend)."
+    },
+    "essential_caps": [
+     "micro_actuate",
+     "get_position_pct"
+    ]
+   }
+  },
+  "_essential_note": "essential_caps: in SL-T>=3 (CRITICAL) zones, the oracle restricts the candidate catalog to these capabilities BEFORE the dual-role consensus, so each session deliberately probes function (f_func) and value-trend (CUSUM) rather than sampling the full catalog by information gain. Consensus unanimity is preserved: both peers propose within the restricted set. SL-T<=2 zones keep the full-catalog information-gain rotation."
+ }
+}

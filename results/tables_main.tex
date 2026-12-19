@@ -1,0 +1,55 @@
+\begin{table}[h]\centering\small
+\caption{\textbf{Detection on held-out devices} (160 devices and 1,280 sessions per mode; calibrated policy $\theta=0.83$, transport veto 85~ms). Device columns: share of devices with at least one rejected session within $k$ sessions; 95\% Wilson interval for $k=8$. Last column: authentication plus signed presence on the same sessions.}\label{tab:main}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrlr}\toprule
+Mode & Sessions rejected (\%) & $k=1$ & $k=3$ & $k=8$ & 95\% CI & Auth.+presence, $k=8$ \\\midrule
+Healthy device & 1.2 & 1.2 & 1.9 & 9.4 & 5.8--14.9 & 4.4 \\
+Attacker without key & 100.0 & 100.0 & 100.0 & 100.0 & 97.7--100.0 & 100.0 \\
+Relay, +150 ms & 100.0 & 100.0 & 100.0 & 100.0 & 97.7--100.0 & 100.0 \\
+Health degraded & 100.0 & 100.0 & 100.0 & 100.0 & 97.7--100.0 & 2.5 \\
+Context violation & 49.4 & 41.9 & 89.4 & 100.0 & 97.7--100.0 & 0.6 \\
+Function fault & 38.7 & 31.9 & 63.7 & 87.5 & 81.5--91.8 & 3.1 \\
+Slow drift & 20.3 & 0.0 & 23.1 & 73.1 & 65.8--79.4 & 2.5 \\
+Key holder: replay & 24.8 & 18.1 & 45.6 & 57.5 & 49.8--64.9 & 1.9 \\
+Key holder: frozen & 24.5 & 2.5 & 23.1 & 60.0 & 52.3--67.3 & 0.0 \\
+Key holder: perfect mimic & 1.0 & 1.9 & 3.1 & 7.5 & 4.3--12.7 & 1.9 \\
+\bottomrule\end{tabular}}\end{table}
+\begin{table}[h]\centering\small
+\caption{\textbf{Testbed measurements of the v7 gateway.} Hyperledger Fabric 2.5.13 (two organisations, Raft, endorsement AND(Org1, Org2), batch timeout 250~ms), EMQX 5.8, one virtual machine with 3 vCPUs; the gateway reaches the ledger through the Fabric Gateway SDK over persistent gRPC connections. Every session draws a new challenge (no cached decisions). \textbf{a}, One device, 30 sessions after two enrolment sessions, devices simulated on the same machine; in brackets, the same path with one \texttt{peer} command-line process per ledger call and the default 2~s batch timeout (10 sessions). \textbf{b}, Concurrent healthy devices simulated on a separate host on the same LAN, five measured sessions per device after two enrolment sessions; times measured by the device. \textbf{c}, Fault injection on the testbed (run before the batch timeout was lowered; outcomes do not depend on it). Medians, 95th percentiles in parentheses.}\label{tab:vm}
+\begin{tabular}{lr}\toprule
+\multicolumn{2}{l}{\textbf{a} \quad One device} \\\midrule
+Request $\rightarrow$ provisional decision at the device (ms) & 117 (130) \quad [737] \\
+\quad signed ping, round trip (ms) & 10 \\
+\quad challenge proposal read from both peers (ms) & 72 \\
+\quad decision computation, Python (ms) & 2.3 \\
+Submission $\rightarrow$ committed proof (ms) & 495 (543) \\
+\quad endorsement by both organisations (ms) & 75 \\
+\quad ordering and commit (ms) & 414 \\
+Request $\rightarrow$ confirmed status at the device (ms) & 620 (687) \quad [3,716] \\\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\begin{tabular}{lrrrr}\toprule
+\multicolumn{5}{l}{\textbf{b} \quad Concurrent devices} \\\midrule
+Devices & 5 & 10 & 25 & 50 \\
+Sessions measured & 25 & 50 & 125 & 250 \\
+Sessions committed on the ledger (\%) & 100 & 100 & 100 & 100 \\
+Sessions timed out & 0 & 0 & 0 & 0 \\
+Request $\rightarrow$ provisional decision (ms) & 318 (426) & 500 (633) & 904 (1,325) & 1,104 (2,048) \\
+Submission $\rightarrow$ committed proof (ms) & 528 (652) & 691 (1,037) & 1,461 (1,979) & 2,890 (3,717) \\
+Sessions processed per second & 8.8 & 7.0 & 8.8 & 10.3 \\
+Ping round trip as measured by the gateway (ms) & 39 (93) & 61 (151) & 119 (311) & 135 (526) \\
+Healthy sessions stopped by the transport veto (\%) & 16.0 & 28.0 & 60.0 & 76.4 \\
+Healthy sessions rejected otherwise (\%) & 0.0 & 4.0 & 1.6 & 0.4 \\\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\begin{tabular}{lr}\toprule
+\multicolumn{2}{l}{\textbf{c} \quad Fault injection} \\\midrule
+Relay adding 150 ms to every exchange: sessions rejected (transport veto) & 3/3 \\
+Valve whose actuator does not follow the set-point: sessions rejected & 3/3 \\
+Attacker without the device key: sessions rejected & 3/3 \\
+Endorser of Org2 stopped: sessions revoked; status reached the device in (ms) & 6/6; 170 \\
+Gateway announcing a falsified acceptance: sessions revoked (digest mismatch) & 3/3 \\
+Rejections and revocations committed or signalled without timeout & 18/18 \\\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,9 @@
+# fabric_env.sh — à copier en ~/pot-poc/fabric_env.sh et adapter (CHEMINS seulement, aucun secret)
+export PATH=$HOME/fabric-samples/bin:$PATH
+export FABRIC_CFG_PATH=$HOME/fabric-samples/config/
+TN=$HOME/fabric-samples/test-network/organizations
+export ORDERER_CA=$TN/ordererOrganizations/example.com/orderers/orderer.example.com/msp/tlscacerts/tlsca.example.com-cert.pem
+export PEER0_ORG1_CA=$TN/peerOrganizations/org1.example.com/peers/peer0.org1.example.com/tls/ca.crt
+export PEER0_ORG2_CA=$TN/peerOrganizations/org2.example.com/peers/peer0.org2.example.com/tls/ca.crt
+export ORG1_ADMIN_MSP=$TN/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp
+export ORG2_ADMIN_MSP=$TN/peerOrganizations/org2.example.com/users/Admin@org2.example.com/msp

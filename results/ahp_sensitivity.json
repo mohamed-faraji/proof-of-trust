@@ -1,0 +1,1 @@
+{"metric": "operational+key-holder modes (no compromised/relay), held-out test sessions", "dirichlet_concentration": "100*w", "seed": 7, "draws": 2000, "base": [0.4295572916666667, 0.0125], "det_5_50_95": [0.33450520833333336, 0.42799479166666665, 0.44296875], "fr_5_50_95": [0.00625, 0.0125, 0.02578125]}

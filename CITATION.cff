@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below."
+title: "Proof of Trust (PoT): verifiable runtime checks for IoT devices"
+version: "7.0"
+date-released: 2026-12-19
+license-url: "https://github.com/mohamed-faraji/proof-of-trust/blob/main/LICENSE"
+repository-code: "https://github.com/mohamed-faraji/proof-of-trust"
+authors:
+  - family-names: Faraji
+    given-names: Mohamed
+    affiliation: "ENSIAS, Mohammed V University in Rabat"
+  - family-names: Ayache
+    given-names: Meryeme
+    affiliation: "INPT, Rabat"
+  - family-names: "El Bakkali"
+    given-names: Hanan
+    affiliation: "ENSIAS, Mohammed V University in Rabat"
+keywords: [IIoT, operational attestation, MQTT v5, Hyperledger Fabric, zero trust, challenge-response]

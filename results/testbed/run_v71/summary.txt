@@ -1,0 +1,72 @@
+Dossier : results_v71
+
+Côté device (sessions hors warm-up) — médiane / p95 en ms
+fichier             n  prouvé% TIMEOUT      1re décision      statut final
+lat_cli            10    100.0       0    737.4    961.1   3716.2   3842.2
+lat_gw             30    100.0       0    144.4    185.8   2477.7   2556.3
+load_5             25    100.0       0    236.0    653.8   2528.3   2978.7
+load_10            50    100.0       0    823.3   1029.9   1640.8   1971.1
+load_25           125    100.0       0   1219.2   1929.7   3298.2   4582.5
+load_50           250    100.0       0   1890.5   2627.2   5291.2   6883.6
+
+Côté Oracle (mêmes sessions) — médiane / p95 en ms
+-- lat_cli  (n=10, veto transport 0, statuts {'CONFIRMED': 9, 'DENIED_CONFIRMED': 1})
+   ping                   13.6     21.5
+   lecture 2 pairs       669.8    919.4
+   décision                2.8      4.8
+   jusqu'à décision      714.0    951.9
+   preuve totale        2873.1   3001.1
+   RTT mesuré             13.1     20.0
+-- lat_gw  (n=30, veto transport 0, statuts {'CONFIRMED': 30})
+   ping                   13.9     24.6
+   lecture 2 pairs        83.8    113.5
+   décision                3.0      5.5
+   jusqu'à décision      123.8    160.7
+   endossement            95.0    123.2
+   ordre+commit         2216.4   2263.4
+   preuve totale        2318.6   2385.3
+   RTT mesuré             13.0     23.7
+-- load_5  (n=25, veto transport 4, statuts {'CONFIRMED': 20, 'DENIED_CONFIRMED': 5})
+   ping                   31.4    133.9
+   lecture 2 pairs       116.3    375.3
+   décision                2.4     28.7
+   jusqu'à décision      204.8    577.0
+   endossement            80.8    244.1
+   ordre+commit         2103.7   2275.2
+   preuve totale        2253.7   2452.1
+   RTT mesuré             29.8    126.7
+-- load_10  (n=50, veto transport 42, statuts {'DENIED_CONFIRMED': 43, 'CONFIRMED': 7})
+   ping                  149.9    292.5
+   lecture 2 pairs       368.0    521.6
+   décision                5.4     48.8
+   jusqu'à décision      673.5    899.4
+   endossement           281.9    474.0
+   ordre+commit          436.0    783.7
+   preuve totale         803.2   1179.3
+   RTT mesuré            139.3    255.6
+-- load_25  (n=125, veto transport 102, statuts {'CONFIRMED': 21, 'DENIED_CONFIRMED': 104})
+   ping                  191.7    517.7
+   lecture 2 pairs       526.9    861.2
+   décision                4.9     62.4
+   jusqu'à décision      972.9   1565.2
+   endossement           534.3   1123.9
+   ordre+commit         1246.0   2854.2
+   preuve totale        1829.8   3417.6
+   RTT mesuré            167.0    499.3
+-- load_50  (n=250, veto transport 221, statuts {'DENIED_CONFIRMED': 221, 'CONFIRMED': 29})
+   ping                  219.7    619.3
+   lecture 2 pairs      1022.0   1489.6
+   décision                4.8     56.5
+   jusqu'à décision     1670.1   2222.6
+   endossement          1250.6   2017.9
+   ordre+commit         2006.3   3092.4
+   preuve totale        3331.9   4334.7
+   RTT mesuré            208.7    615.3
+
+Fonctionnels — statuts finals côté Oracle
+relay           {'DENIED_CONFIRMED': 3}  erreurs={}
+function_fault  {'DENIED_CONFIRMED': 3}  erreurs={}
+compromised     {'DENIED_CONFIRMED': 3}  erreurs={}
+endorser_down   {'REVOKED': 6}  erreurs={'ror: code = Unavailable desc = connection error: d': 3, 'rror: code = Unavailable desc = connection error: ': 2, 'code response 500, device DEVICE-CAM-001-ED-2319-1': 1}
+lying           {'REVOKED': 3}  erreurs={'5b3c974f73c72567d6014d502f6 annonce=28d07ca71c9752': 1, '7567845b9100601cea930281ab9 annonce=7733f0989195bc': 1, '5cd45afc3e6d80410284a58e944 annonce=0d49cc85f1b33e': 1}
+endosseur absent, côté device : {'REVOKED': 6}, statut final médian 170 ms
