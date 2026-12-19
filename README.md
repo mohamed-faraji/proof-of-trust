@@ -9,8 +9,8 @@ otherwise the provisional access is revoked.
 
 This repository contains the code and data of the paper:
 
-> M. Faraji, M. Ayache, H. El Bakkali, *Proof of Trust: verifiable runtime checks that IoT devices
-> still perform their declared function*, submitted to Scientific Reports (2026).
+> M. Faraji, M. Ayache, H. El Bakkali, *Proof of Trust (PoT): A Blockchain-Based Operational Trust
+Consensus for Sensitive IoT Ecosystems*, submitted to Scientific Reports (2026).
 
 ## Contents
 
